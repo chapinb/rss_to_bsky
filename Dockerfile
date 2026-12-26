@@ -1,7 +1,7 @@
 # Base images are pinned by digest, so a build uses exactly the image
 # reviewed; Dependabot's weekly PRs move the digests when they're rebuilt
 # (Debian security fixes included).
-FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS builder
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS builder
 
 # Some dependencies (e.g. zstandard, via atproto) may not publish wheels for
 # the newest Python yet and must be compiled from source.
@@ -27,7 +27,7 @@ COPY src /app/src
 RUN uv sync --locked --no-editable
 
 
-FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 
 ENV PATH="/app/.venv/bin:$PATH"
 
