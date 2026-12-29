@@ -60,6 +60,45 @@ def test_only_top_rated_events_on_the_day():
     assert orchestra.when == "7:30 PM – 9:30 PM"
 
 
+def overwritten_events() -> bytes:
+    """The calendar as served on 2026-12-28: the site wrote a shorter file over
+    a longer one without truncating it, so after the complete document come the
+    last 1,699 bytes of the old one, starting mid-record."""
+    content = (FIXTURES / "norwalk_oyster_events.json").read_bytes()
+    return content + content[-1699:]
+
+
+def serve_events(content: bytes):
+    return patch(
+        "rss_post.norwalk_oyster.httpx.get",
+        side_effect=lambda url, **_: response(url, content=content),
+    )
+
+
+def test_leftover_end_of_an_overwritten_file_is_ignored():
+    day = date(2026, 11, 7)
+    expected = norwalk_oyster.events_on(events_data(), day)
+    assert expected
+
+    with serve_events(overwritten_events()):
+        assert norwalk_oyster.get_events_on(day) == expected
+        assert norwalk_oyster.get_events_by_day([day]) == {day: expected}
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        pytest.param(b'{"events": []}<html>Error</html>', id="other-data-after"),
+        pytest.param(b'{"events": []}{"events": [1]}', id="second-document"),
+        pytest.param(b'{"events": [{"name": "Tal', id="cut-short"),
+        pytest.param(b"<html>Error</html>", id="not-json"),
+    ],
+)
+def test_unreadable_calendar_is_still_an_error(content):
+    with serve_events(content), pytest.raises(ValueError):
+        norwalk_oyster.get_events_on(date(2026, 11, 7))
+
+
 def test_duplicate_and_undated_events_are_skipped():
     data = events_data()
     data["events"][2]["recurring"] = "Dupe"
